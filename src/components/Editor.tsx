@@ -827,6 +827,9 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
           return dispatch({ type: 'ungroup', ids: all.map((el) => el.id) });
         case 'lock':
           return dispatch({ type: 'lock', ids: all.map((el) => el.id), locked: true });
+        case 'bold':
+        case 'italic':
+          return dispatch({ type: 'toggleStyle', ids: editing ? [editing.id] : all.map((el) => el.id), style: hit.action });
         case 'copy':
           if (all.length) clipboard.current = all;
           return;
@@ -875,7 +878,7 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('paste', onPaste);
     };
-  }, [selected, selection, copies, doc.elements, open, save, dispatch, addImage, view]);
+  }, [selected, selection, copies, doc.elements, open, save, dispatch, addImage, view, editing]);
 
   const onDrop = (e: DragEvent) => {
     const file = [...e.dataTransfer.files].find(isImageFile);

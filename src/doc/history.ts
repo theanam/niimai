@@ -33,6 +33,8 @@ export type EditorAction =
   /** Joins the elements into one group, or takes their groups apart. */
   | { type: 'group'; ids: string[] }
   | { type: 'ungroup'; ids: string[] }
+  /** Turns bold or italic on for the texts among the ids, or off when they all have it. */
+  | { type: 'toggleStyle'; ids: string[]; style: 'bold' | 'italic' }
   /** Locking also lets go of the elements, since the canvas no longer picks them. */
   | { type: 'lock'; ids: string[]; locked: boolean }
   | { type: 'reorder'; id: string; direction: 'up' | 'down' }
@@ -70,6 +72,11 @@ export function withGroups(elements: LabelElement[], ids: string[]): string[] {
   const groups = new Set(elements.filter((e) => ids.includes(e.id) && e.group).map((e) => e.group));
   if (!groups.size) return ids;
   return [...new Set([...ids, ...elements.filter((e) => e.group && groups.has(e.group) && !e.locked).map((e) => e.id)])];
+}
+
+/** True when the elements are two or more members of one group, so they read as one object. */
+export function isOneGroup(elements: LabelElement[]): boolean {
+  return elements.length > 1 && !!elements[0].group && elements.every((e) => e.group === elements[0].group);
 }
 
 const selection = (ids: string[]) => ({ selectedIds: ids, selectedId: ids.length === 1 ? ids[0] : null });
@@ -138,6 +145,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const groups = new Set(doc.elements.filter((e) => action.ids.includes(e.id) && e.group).map((e) => e.group));
       if (!groups.size) return state;
       const elements = doc.elements.map((e) => (e.group && groups.has(e.group) ? (({ group: _, ...rest }) => rest as LabelElement)(e) : e));
+      return push(state, { ...doc, elements });
+    }
+    case 'toggleStyle': {
+      const texts = doc.elements.filter((e) => e.type === 'text' && action.ids.includes(e.id));
+      if (!texts.length) return state;
+      const on = !texts.every((e) => e.type === 'text' && e[action.style]);
+      const elements = doc.elements.map((e) => (texts.includes(e) ? hugEdit(e, { [action.style]: on }) : e));
       return push(state, { ...doc, elements });
     }
     case 'lock': {

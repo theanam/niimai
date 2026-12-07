@@ -56,6 +56,7 @@ const SHORTCUTS: [string, string][] = [
   ['Mod+G', 'Group'],
   ['Mod+Shift+G', 'Ungroup'],
   ['Mod+Shift+L', 'Lock'],
+  ['Mod+B / I', 'Bold, italic text'],
   ['Enter / double-click', 'Edit text'],
   ['Esc', 'Finish editing'],
   ['Delete', 'Delete'],

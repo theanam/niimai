@@ -47,6 +47,7 @@ import { ELEMENT_META } from './elementMeta';
 import { NumberField, Section, Segmented, Toggle } from './fields';
 import { alignPatches, distributePatches, type AlignTo, type Axis } from '../doc/align';
 import { HUGS, placePatch, shownFontSize, tighten } from '../doc/bounds';
+import { isOneGroup } from '../doc/history';
 import { FontPicker } from './FontPicker';
 import { FramePicker } from './FramePicker';
 import { DataSection, DynamicSection } from './DataPanel';
@@ -191,16 +192,19 @@ export function Inspector({ doc, selected, selection = [], onUpdateMany = () => 
     </IconButton>
   );
   if (selection.length > 1) {
+    const grouped = isOneGroup(selection);
     return (
       <aside className="inspector" aria-label="Selection settings">
         <Section
-          title={`${selection.length} selected`}
+          title={grouped ? `Group of ${selection.length}` : `${selection.length} selected`}
           id="selection"
           actions={
             <>
-              <IconButton label="Group" shortcut="⌘G" onClick={() => onGroup(selection.map((e) => e.id))}>
-                <Group size={16} />
-              </IconButton>
+              {!grouped && (
+                <IconButton label="Group" shortcut="⌘G" onClick={() => onGroup(selection.map((e) => e.id))}>
+                  <Group size={16} />
+                </IconButton>
+              )}
               {selection.some((e) => e.group) && (
                 <IconButton label="Ungroup" shortcut="⇧⌘G" onClick={() => onUngroup(selection.map((e) => e.id))}>
                   <Ungroup size={16} />

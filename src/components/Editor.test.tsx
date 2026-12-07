@@ -84,10 +84,15 @@ describe('editor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add QR code' }));
     fireEvent.pointerDown(elements()[0], { button: 0, shiftKey: true });
     await userEvent.click(screen.getByRole('button', { name: 'Group' }));
+    // The group shows as one object right away: its own title, one outline, no Group button.
+    const settings = () => screen.getByRole('complementary', { name: 'Selection settings' });
+    expect(settings()).toHaveTextContent('Group of 2');
+    expect(within(settings()).queryByRole('button', { name: 'Group' })).toBeNull();
+    expect(document.querySelector('.multi-selection')).toHaveClass('grouped');
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.pointerDown(elements()[0], { button: 0 });
     fireEvent.pointerUp(window);
-    expect(screen.getByRole('complementary', { name: 'Selection settings' })).toHaveTextContent('2 selected');
+    expect(settings()).toHaveTextContent('Group of 2');
     // A second click on a picked group picks that one element.
     fireEvent.pointerDown(elements()[0], { button: 0 });
     fireEvent.pointerUp(window);

@@ -32,6 +32,13 @@ describe('shortcuts', () => {
     expect(matchShortcut(key('g', { metaKey: true }, document.createElement('input')), true)).toBeNull();
   });
 
+  it('makes text bold with Mod+B and italic with Mod+I, even while typing', () => {
+    expect(matchShortcut(key('b', { metaKey: true }), true)?.action).toBe('bold');
+    expect(matchShortcut(key('i', { ctrlKey: true }), false)?.action).toBe('italic');
+    expect(matchShortcut(key('b', { metaKey: true }, document.createElement('textarea')), true)?.action).toBe('bold');
+    expect(matchShortcut(key('B', { metaKey: true, shiftKey: true }), true)).toBeNull();
+  });
+
   it('keeps native editing shortcuts inside text fields', () => {
     const input = document.createElement('input');
     expect(matchShortcut(key('z', { metaKey: true }, input), true)).toBeNull();

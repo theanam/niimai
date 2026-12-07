@@ -4231,3 +4231,7 @@ button.pd-setup + .pd-setup {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* A whole group reads as one object: members keep their click targets but lose their outlines. */
+.multi-selection.grouped .selection-member {
+  stroke: transparent;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { withGroups, type EditorAction } from '../doc/history';
+import { isOneGroup, withGroups, type EditorAction } from '../doc/history';
 import { flagWidth, isMirrored, printableArea, sizeLabel, type LabelDoc, type LabelElement } from '../doc/model';
 import { HANDLES, resizeBox, snapBox, type Guide, type Handle } from '../doc/snap';
 import { coverBox, HUGS, placePatch, tighten, typedPatch, typingLimit, unionBox, type Box, type TypingLimit } from '../doc/bounds';
@@ -226,6 +226,8 @@ export function Canvas({ doc, selectedIds, dispatch, images, preview, fontsVersi
   const chosen = preview ? [] : doc.elements.filter((e) => selectedIds.includes(e.id));
   const selected = chosen.length === 1 ? tighten(chosen[0]) : null;
   const group = chosen.length > 1 ? unionBox(chosen.map((el) => coverBox(el))) : null;
+  // A whole group is drawn as one object: a solid box, members without outlines.
+  const grouped = isOneGroup(chosen);
   const editing = preview ? undefined : doc.elements.find((e) => e.id === editingId && e.type === 'text');
   // Fingers need bigger targets than a mouse pointer.
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -368,7 +370,7 @@ export function Canvas({ doc, selectedIds, dispatch, images, preview, fontsVersi
             )}
             {selected && <SizeTag el={selected} zoom={zoom} />}
             {group && (
-              <g className="multi-selection" aria-label={`${chosen.length} selected`}>
+              <g className={grouped ? 'multi-selection grouped' : 'multi-selection'} aria-label={grouped ? `Group of ${chosen.length}` : `${chosen.length} selected`}>
                 {chosen.map((el) => {
                   const t = tighten(el);
                   return (
@@ -385,7 +387,7 @@ export function Canvas({ doc, selectedIds, dispatch, images, preview, fontsVersi
                     />
                   );
                 })}
-                <rect className="selection selection-group" x={group.x} y={group.y} width={group.w} height={group.h} strokeWidth={1 / zoom} strokeDasharray={`${4 / zoom} ${3 / zoom}`} />
+                <rect className="selection selection-group" x={group.x} y={group.y} width={group.w} height={group.h} strokeWidth={(grouped ? 1.5 : 1) / zoom} strokeDasharray={grouped ? undefined : `${4 / zoom} ${3 / zoom}`} />
                 <SizeTag el={{ ...group, rotation: 0 }} zoom={zoom} />
               </g>
             )}

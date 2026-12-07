@@ -22,6 +22,8 @@ export type ShortcutAction =
   | 'group'
   | 'ungroup'
   | 'lock'
+  | 'bold'
+  | 'italic'
   | 'nudge';
 
 export interface Shortcut {
@@ -66,6 +68,11 @@ export function matchShortcut(e: KeyLike, mac = isMac()): Shortcut | null {
         return { action: 'library' };
       case 'e':
         return e.shiftKey ? null : { action: 'preview' };
+      // Text styles apply while typing too, since the whole text takes them.
+      case 'b':
+        return e.shiftKey ? null : { action: 'bold' };
+      case 'i':
+        return e.shiftKey ? null : { action: 'italic' };
       // The browser's page zoom keys zoom the label instead.
       case '=':
       case '+':

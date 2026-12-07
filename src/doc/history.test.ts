@@ -1,4 +1,4 @@
-import { editorReducer, initialState } from './history';
+import { editorReducer, initialState, isOneGroup } from './history';
 import { createDoc, createElement, parseDoc } from './model';
 
 const setup = () => {
@@ -121,6 +121,25 @@ describe('editor history', () => {
     expect(undone.selectedId).toBeNull();
   });
 
+  describe('text styles', () => {
+    it('toggles bold and italic on the selected texts in one step, and skips other elements', () => {
+      const doc = createDoc();
+      const [t1, t2, r] = [createElement('text', doc), createElement('text', doc), createElement('rect', doc)];
+      const s = editorReducer(initialState(doc), { type: 'addMany', elements: [{ ...t1, bold: true } as typeof t1, t2, r] });
+      const ids = [t1.id, t2.id, r.id];
+      const bold = editorReducer(s, { type: 'toggleStyle', ids, style: 'bold' });
+      const texts = (st: typeof s) => st.doc.elements.filter((e) => e.type === 'text');
+      // Mixed turns on for all; all on turns off.
+      expect(texts(bold).map((e) => e.type === 'text' && e.bold)).toEqual([true, true]);
+      expect(editorReducer(bold, { type: 'undo' }).doc).toBe(s.doc);
+      const off = editorReducer(bold, { type: 'toggleStyle', ids, style: 'bold' });
+      expect(texts(off).map((e) => e.type === 'text' && e.bold)).toEqual([false, false]);
+      const italic = editorReducer(s, { type: 'toggleStyle', ids: [t2.id], style: 'italic' });
+      expect(texts(italic).map((e) => e.type === 'text' && e.italic)).toEqual([false, true]);
+      expect(editorReducer(s, { type: 'toggleStyle', ids: [r.id], style: 'bold' })).toBe(s);
+    });
+  });
+
   describe('groups and locks', () => {
     const three = () => {
       const doc = createDoc();
@@ -142,6 +161,16 @@ describe('editor history', () => {
       expect(editorReducer(toggled, { type: 'toggleSelect', id: a.id }).selectedIds).toEqual([c.id]);
       // Undo takes the group away again.
       expect(editorReducer(g, { type: 'undo' }).doc.elements.some((e) => e.group)).toBe(false);
+    });
+
+    it('tells a whole group apart from a loose selection', () => {
+      const { s, a, b, c } = three();
+      const g = editorReducer(s, { type: 'group', ids: [a.id, b.id] });
+      const pick = (...ids: string[]) => g.doc.elements.filter((e) => ids.includes(e.id));
+      expect(isOneGroup(pick(a.id, b.id))).toBe(true);
+      expect(isOneGroup(pick(a.id, b.id, c.id))).toBe(false);
+      expect(isOneGroup(pick(a.id))).toBe(false);
+      expect(isOneGroup(s.doc.elements)).toBe(false);
     });
 
     it('takes groups apart and needs two elements to make one', () => {

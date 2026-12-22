@@ -1329,6 +1329,40 @@ kbd {
   gap: 8px;
   padding: 0 20px 18px;
 }
+/* Over dialogs too: a sheet can be added from the print window. */
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.35);
+  cursor: progress;
+  pointer-events: auto;
+  animation: fade 120ms ease-out 150ms backwards;
+}
+.opening-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, 100%);
+  padding: 14px 18px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.opening-card .spin {
+  flex: none;
+  color: var(--primary);
+}
+.opening-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @keyframes fade {
   from {
     opacity: 0;

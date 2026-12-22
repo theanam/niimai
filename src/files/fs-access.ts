@@ -61,11 +61,15 @@ export type SaveOutcome =
 
 const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
 
-async function open(types: Accept[], accept: string): Promise<OpenedFile | null> {
+/** Called with the file's name once it is chosen, before it is read: a cloud file can take a while to arrive. */
+type OnPicked = (name: string) => void | Promise<void>;
+
+async function open(types: Accept[], accept: string, onPicked?: OnPicked): Promise<OpenedFile | null> {
   const w = win();
   if (w.showOpenFilePicker) {
     try {
       const [handle] = await w.showOpenFilePicker({ types, multiple: false, excludeAcceptAllOption: false });
+      await onPicked?.(handle.name);
       return { name: handle.name, file: await handle.getFile(), handle };
     } catch (err) {
       if (isAbort(err)) return null;
@@ -73,12 +77,14 @@ async function open(types: Accept[], accept: string): Promise<OpenedFile | null>
     }
   }
   const file = await pickWithInput(accept);
-  return file ? { name: file.name, file } : null;
+  if (!file) return null;
+  await onPicked?.(file.name);
+  return { name: file.name, file };
 }
 
-export const openLabelFile = (): Promise<OpenedFile | null> => open(LABEL_TYPES, `${LABEL_EXT},.json,application/json`);
-export const openSheetFile = (): Promise<OpenedFile | null> => open(SHEET_TYPES, '.csv,.tsv,.xlsx,text/csv');
-export const openImageFile = (): Promise<OpenedFile | null> => open(IMAGE_TYPES, 'image/*');
+export const openLabelFile = (onPicked?: OnPicked): Promise<OpenedFile | null> => open(LABEL_TYPES, `${LABEL_EXT},.json,application/json`, onPicked);
+export const openSheetFile = (onPicked?: OnPicked): Promise<OpenedFile | null> => open(SHEET_TYPES, '.csv,.tsv,.xlsx,text/csv', onPicked);
+export const openImageFile = (onPicked?: OnPicked): Promise<OpenedFile | null> => open(IMAGE_TYPES, 'image/*', onPicked);
 export const openJsonFile = (): Promise<OpenedFile | null> => open(JSON_TYPES, '.json,application/json');
 
 /** Writes to an existing handle. False when permission is gone, so the caller can fall back to Save As. */

@@ -993,6 +993,27 @@ describe('editor', () => {
     expect(document.querySelector('.doc-printer')).toHaveTextContent('D110');
   });
 
+  it('shows which file is opening until it is drawn, and clears it when the file is unreadable', async () => {
+    let arrive!: (text: string) => void;
+    const file = { name: 'Garage shelf.niimai', getFile: () => new Promise<File>((r) => (arrive = (text) => r(new File([text], 'Garage shelf.niimai')))) };
+    (window as unknown as { showOpenFilePicker: unknown }).showOpenFilePicker = async () => [file];
+    onTestFinished(() => void delete (window as unknown as { showOpenFilePicker?: unknown }).showOpenFilePicker);
+    renderEditor();
+    await userEvent.keyboard('{Control>}o{/Control}');
+    expect(await screen.findByText('Opening Garage shelf.niimai')).toBeInTheDocument();
+    await waitFor(() => expect(arrive).toBeDefined());
+    arrive(JSON.stringify(starterDoc()));
+    await waitFor(() => expect(screen.queryByText('Opening Garage shelf.niimai')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Garage shelf' })).toBeInTheDocument();
+
+    arrive = undefined as never;
+    await userEvent.keyboard('{Control>}o{/Control}');
+    await waitFor(() => expect(arrive).toBeDefined());
+    expect(screen.getByText('Opening Garage shelf.niimai')).toBeInTheDocument();
+    arrive('broken');
+    await waitFor(() => expect(screen.queryByText('Opening Garage shelf.niimai')).toBeNull());
+  });
+
   it('turns text dynamic and counts numbers across a batch', async () => {
     const doc = starterDoc();
     renderApp(<Editor initialDoc={{ ...doc, elements: [{ ...createElement('text', doc), text: 'SN' } as never] }} initialProfileId={null} initialDensity={2} />);

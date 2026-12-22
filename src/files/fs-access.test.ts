@@ -52,6 +52,20 @@ describe('file access', () => {
     expect(opened?.handle).toBe(handle);
   });
 
+  it('names the chosen file before reading it, and stays quiet when the picker is cancelled', async () => {
+    const { handle } = fakeHandle('b.niimai');
+    const order: string[] = [];
+    handle.getFile = async () => (order.push('read'), new File(['{}'], 'b.niimai'));
+    w.showOpenFilePicker = vi.fn(async () => [handle]);
+    await openLabelFile((name) => void order.push(name));
+    expect(order).toEqual(['b.niimai', 'read']);
+    w.showOpenFilePicker = vi.fn(async () => {
+      throw new DOMException('no', 'AbortError');
+    });
+    expect(await openLabelFile((name) => void order.push(name))).toBeNull();
+    expect(order).toHaveLength(2);
+  });
+
   it('opens through a file input when the picker is missing', async () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
       Object.defineProperty(this, 'files', { value: [new File(['{}'], 'c.json')] });

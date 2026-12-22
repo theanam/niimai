@@ -1,5 +1,6 @@
 import { LayoutTemplate, Loader2 } from 'lucide-react';
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 import { createDoc, createElement, onPaper, paperSize, parseDoc, serializeDoc, turnPatch, usedFonts, type ElementType, type LabelDoc, type LabelElement, type LabelSize } from '../doc/model';
 import { useEditor } from '../doc/useEditor';
@@ -18,6 +19,8 @@ import type { BatchRun } from './PrintDialog';
 import { matchShortcut } from '../shortcuts/shortcuts';
 import { getLabel, getSetting, saveLabel, setSetting } from '../storage/db';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { nextPaint } from '../ui/nextPaint';
+import { OpeningOverlay } from '../ui/OpeningOverlay';
 import { AddBar } from './AddBar';
 import { Canvas } from './Canvas';
 import { Header } from './Header';
@@ -115,6 +118,15 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
   /** The latest raster has dots the printhead cannot reach. */
   const [clipped, setClipped] = useState(false);
   const [images, setImages] = useState<Record<string, string>>({});
+  /** The file being opened, from the moment it is chosen until its content is drawn. */
+  const [opening, setOpening] = useState<string | null>(null);
+  /** Settles when the label's images have been processed for the canvas. */
+  const imagesDrawn = useRef<Promise<void>>(Promise.resolve());
+  /** Shows the file's name and waits for it to paint, since parsing can hold up the page. */
+  const showOpening = useCallback(async (name: string) => {
+    flushSync(() => setOpening(name));
+    await nextPaint();
+  }, []);
   const [fontsVersion, setFontsVersion] = useState(0);
   const [manualProfileId, setManualProfileId] = useState<string | null>(initialProfileId);
   const [savedDensity, setDensity] = useState(initialDensity);
@@ -256,7 +268,7 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
 
   const addSheet = async () => {
     try {
-      const opened = await openSheetFile();
+      const opened = await openSheetFile(showOpening);
       if (!opened) return;
       const sheet = await readSheetFile(opened.file);
       dispatch({ type: 'setDoc', patch: { sheet } });
@@ -264,6 +276,8 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
       toast.success(`${sheet.rows.length} ${sheet.rows.length === 1 ? 'row' : 'rows'} from ${sheet.name}`);
     } catch (err) {
       toast.error((err as Error).message);
+    } finally {
+      setOpening(null);
     }
   };
   const fittedBorders = useRef<string | null>(null);
@@ -336,14 +350,19 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
   );
   useEffect(() => {
     let live = true;
+    let settle = () => {};
+    imagesDrawn.current = new Promise((resolve) => (settle = resolve));
     const t = setTimeout(() => {
-      processImages(doc, dpi).then(
-        (imgs) => live && setImages(imgs),
-        () => {},
-      );
+      processImages(doc, dpi)
+        .then(
+          (imgs) => live && setImages(imgs),
+          () => {},
+        )
+        .finally(settle);
     }, 120);
     return () => {
       live = false;
+      settle();
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -432,13 +451,15 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
   const chooseImage = useCallback(
     async (replaceId?: string) => {
       try {
-        const opened = await openImageFile();
+        const opened = await openImageFile(showOpening);
         if (opened) await addImage(opened.file, replaceId);
       } catch (err) {
         toast.error((err as Error).message);
+      } finally {
+        setOpening(null);
       }
     },
-    [addImage],
+    [addImage, showOpening],
   );
 
   const onAdd = (type: ElementType, extra?: Partial<LabelElement>) => {
@@ -493,14 +514,19 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
 
   const open = useCallback(async () => {
     try {
-      const opened = await openLabelFile();
+      const opened = await openLabelFile(showOpening);
       if (!opened) return;
       const fileName = baseName(opened.name);
-      loadDoc({ ...parseDoc(JSON.parse(await opened.file.text())), name: fileName, fileName }, opened.handle ?? null);
+      const next = { ...parseDoc(JSON.parse(await opened.file.text())), name: fileName, fileName };
+      flushSync(() => loadDoc(next, opened.handle ?? null));
+      if (next.elements.some((el) => el.type === 'image')) await imagesDrawn.current;
+      await nextPaint();
     } catch (err) {
       toast.error(err instanceof SyntaxError ? 'Not a label file' : (err as Error).message);
+    } finally {
+      setOpening(null);
     }
-  }, [loadDoc]);
+  }, [loadDoc, showOpening]);
 
   const createNew = (size: LabelSize) => loadDoc(createDoc(size));
 
@@ -786,6 +812,7 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
       // The start screen hides the label, so only shortcuts that leave it apply there.
       if (view === 'start' && !['new', 'open', 'library'].includes(hit.action)) return;
       e.preventDefault();
+      if (opening) return;
       const sel = selected;
       const all = selection;
       switch (hit.action) {
@@ -878,7 +905,7 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('paste', onPaste);
     };
-  }, [selected, selection, copies, doc.elements, open, save, dispatch, addImage, view, editing]);
+  }, [selected, selection, copies, doc.elements, open, save, dispatch, addImage, view, editing, opening]);
 
   const onDrop = (e: DragEvent) => {
     const file = [...e.dataTransfer.files].find(isImageFile);
@@ -1143,6 +1170,7 @@ export function Editor({ initialDoc, initialProfileId, initialDensity, initialRo
         onDisconnect={() => printer.disconnect()}
         onManualProfile={chooseProfile}
       />
+      {opening !== null && <OpeningOverlay name={opening} />}
     </div>
   );
 }
